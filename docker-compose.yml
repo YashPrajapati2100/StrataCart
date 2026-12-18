@@ -1,0 +1,50 @@
+x-svc: &svc
+  restart: unless-stopped
+services:
+  gateway:
+    build: {context: ., dockerfile: gateway/Dockerfile}
+    ports: ["8080:80"]
+  mongo:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: "${MONGO_PASSWORD:?set in .env}"
+    volumes: ["mongo:/data/db"]
+    healthcheck: {test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"], interval: 5s, retries: 20}
+  redis:
+    image: redis:7-alpine
+  users:
+    <<: *svc
+    build: {context: ., args: {SERVICE: users}}
+    depends_on: {mongo: {condition: service_healthy}}
+    environment:
+      JWT_SECRET: "${JWT_SECRET:?set in .env}"
+      MONGO_URL: "mongodb://root:${MONGO_PASSWORD}@mongo:27017/users?authSource=admin"
+  catalog:
+    <<: *svc
+    build: {context: ., args: {SERVICE: catalog}}
+    depends_on: {mongo: {condition: service_healthy}}
+    environment:
+      JWT_SECRET: "${JWT_SECRET:?set in .env}"
+      MONGO_URL: "mongodb://root:${MONGO_PASSWORD}@mongo:27017/catalog?authSource=admin"
+  cart:
+    <<: *svc
+    build: {context: ., args: {SERVICE: cart}}
+    depends_on: [redis]
+    environment:
+      JWT_SECRET: "${JWT_SECRET:?set in .env}"
+      REDIS_URL: "redis://redis:6379"
+  orders:
+    <<: *svc
+    build: {context: ., args: {SERVICE: orders}}
+    depends_on: {mongo: {condition: service_healthy}}
+    environment:
+      JWT_SECRET: "${JWT_SECRET:?set in .env}"
+      MONGO_URL: "mongodb://root:${MONGO_PASSWORD}@mongo:27017/orders?authSource=admin"
+  payments:
+    <<: *svc
+    build: {context: ., args: {SERVICE: payments}}
+  notifications:
+    <<: *svc
+    build: {context: ., args: {SERVICE: notifications}}
+volumes: {mongo: {}}

@@ -1,0 +1,9 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env && docker compose up -d --build
+      - run: curl --retry 20 --retry-delay 3 --retry-all-errors -f localhost:8080/api/products
